@@ -14,13 +14,29 @@ namespace CustomJSONData.CustomBeatmap
     [JsonConverter(typeof(CustomDataConverter))]
     public class CustomData : ConcurrentDictionary<string, object?>
     {
+        // Most notes and events have no metadata. Keep writes thread-safe without a lock per CPU.
+        private const int InitialCapacity = 3;
+
         public CustomData()
+            : base(1, InitialCapacity)
         {
         }
 
         public CustomData(IEnumerable<KeyValuePair<string, object?>> collection)
-            : base(collection)
+            : base(1, collection is ICollection<KeyValuePair<string, object?>> items ? Math.Max(InitialCapacity, items.Count) : InitialCapacity)
         {
+            if (collection == null)
+            {
+                throw new ArgumentNullException(nameof(collection));
+            }
+
+            foreach (KeyValuePair<string, object?> pair in collection)
+            {
+                if (!TryAdd(pair.Key, pair.Value))
+                {
+                    throw new ArgumentException("The collection contains duplicate keys.", nameof(collection));
+                }
+            }
         }
 
         [PublicAPI]
